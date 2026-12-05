@@ -100,7 +100,7 @@ protected:
         _macDefaultKnown = (esp_read_mac(_macDefault, ESP_MAC_ETH) == ESP_OK)
                         && isValidMac(_macDefault);
         if (!_macDefaultKnown) memset(_macDefault, 0, MAC_LEN);
-        _generateHostnameDefault("ESP");
+        _generateHostnameDefault(NETWORK_PROFILE_HOSTNAME_PREFIX);
 
 #elif defined(ARDUINO_ARCH_ESP8266)
         // ESP8266 has no dedicated Ethernet MAC. Derive a stable, locally-
@@ -116,12 +116,12 @@ protected:
         _macDefault[0] = (_macDefault[0] | 0x02) & 0xFE;  // bit1=1 (LAA), bit0=0 (unicast) — byte 0
 #endif
         _macDefaultKnown = isValidMac(_macDefault);
-        _generateHostnameDefault("ESP");
+        _generateHostnameDefault(NETWORK_PROFILE_HOSTNAME_PREFIX);
 
 #elif defined(ARDUINO_ARCH_AVR)
         avr_init_mac_default(_macDefault);
         _macDefaultKnown = isValidMac(_macDefault);
-        _generateHostnameDefault("AVR");
+        _generateHostnameDefault(NETWORK_PROFILE_HOSTNAME_PREFIX);
 
 #else
         memset(_macDefault, 0, MAC_LEN);

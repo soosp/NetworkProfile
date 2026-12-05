@@ -9,6 +9,16 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `NETWORK_PROFILE_HOSTNAME_PREFIX`: the first part of the generated default
+  hostname, `<PREFIX>-XXYYZZ`. It stays the platform (`ESP`, `AVR`) unless the
+  build names the product, so a device nobody has configured goes by the
+  product's name on the network. A hostname that has been set is unaffected.
+  Checked at compile time: not empty, letters, digits and hyphens, not starting
+  with a hyphen, and short enough to leave room for `-XXYYZZ` within
+  `NETWORK_PROFILE_HOSTNAME_LEN`.
+
 ## [0.11.3] - 2026-10-29
 
 ### Fixed

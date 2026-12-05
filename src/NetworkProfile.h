@@ -65,6 +65,49 @@
 #  error "NETWORK_PROFILE_HOSTNAME_LEN must be in [10-63] range"
 #endif
 
+/**
+ * @brief First part of the generated default hostname, "<PREFIX>-XXYYZZ".
+ *
+ * The platform by default, as before: "ESP" on ESP32 and ESP8266, "AVR" on AVR.
+ * A product names itself instead — -DNETWORK_PROFILE_HOSTNAME_PREFIX='"GMC"' —
+ * so that a device nobody has configured is called what it is on the network,
+ * in the DHCP lease table, and wherever the application reuses the name (an
+ * access point's SSID, an MQTT topic). Only the generated default changes: a
+ * hostname that has been set is kept.
+ *
+ * A build-time choice rather than a setter: the default is generated when the
+ * profile is constructed, and a profile is typically a global, built before
+ * setup() runs. Checked at compile time — letters, digits and hyphens, not
+ * starting with a hyphen, short enough to leave room for "-XXYYZZ".
+ */
+#ifndef NETWORK_PROFILE_HOSTNAME_PREFIX
+#  if defined(ARDUINO_ARCH_AVR)
+#    define NETWORK_PROFILE_HOSTNAME_PREFIX "AVR"
+#  else
+#    define NETWORK_PROFILE_HOSTNAME_PREFIX "ESP"
+#  endif
+#endif
+
+namespace network_profile_detail {
+/// Whether @p s from @p i on holds only hostname characters.
+constexpr bool hostnamePrefixChars(const char* s, size_t i = 0) {
+    return s[i] == '\0' ? true
+         : ((s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= 'a' && s[i] <= 'z') ||
+            (s[i] >= '0' && s[i] <= '9') || s[i] == '-')
+           && hostnamePrefixChars(s, i + 1);
+}
+}  // namespace network_profile_detail
+
+static_assert(sizeof(NETWORK_PROFILE_HOSTNAME_PREFIX) > 1,
+              "NETWORK_PROFILE_HOSTNAME_PREFIX must not be empty");
+static_assert(NETWORK_PROFILE_HOSTNAME_PREFIX[0] != '-',
+              "NETWORK_PROFILE_HOSTNAME_PREFIX must not start with a hyphen");
+static_assert(network_profile_detail::hostnamePrefixChars(NETWORK_PROFILE_HOSTNAME_PREFIX),
+              "NETWORK_PROFILE_HOSTNAME_PREFIX may hold only letters, digits and hyphens");
+static_assert(sizeof(NETWORK_PROFILE_HOSTNAME_PREFIX) - 1 + 7 <= NETWORK_PROFILE_HOSTNAME_LEN,
+              "NETWORK_PROFILE_HOSTNAME_PREFIX leaves no room for \"-XXYYZZ\" "
+              "within NETWORK_PROFILE_HOSTNAME_LEN");
+
 #define NETWORK_PROFILE_MAC_LEN 6
 
 /**
@@ -1089,7 +1132,8 @@ protected:
      * supplies the address later through setFactoryMac().
      *
      * Also generates _hostnameDefault (see _generateHostnameDefault()), e.g.
-     * "ESP-02D6FC" or "AVR-4E5230".
+     * "ESP-02D6FC" or "AVR-4E5230" — the prefix is
+     * NETWORK_PROFILE_HOSTNAME_PREFIX.
      */
     virtual void _initMacDefault() = 0;
 
@@ -1112,7 +1156,8 @@ protected:
      * Falls back to _macDefault if the base cannot be read; with that unknown
      * as well, the hostname carries zeros until one is configured.
      *
-     * @param prefix Platform prefix string (e.g. "ESP", "AVR").
+     * @param prefix NETWORK_PROFILE_HOSTNAME_PREFIX: the platform ("ESP",
+     *               "AVR") unless the build names the product.
      */
     void _generateHostnameDefault(const char* prefix) {
         const uint8_t* src = _macDefault;

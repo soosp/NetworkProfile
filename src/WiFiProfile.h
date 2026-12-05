@@ -636,13 +636,13 @@ protected:
         memset(_macDefault, 0, MAC_LEN);
         _macDefaultKnown = false;
 #  endif
-        _generateHostnameDefault("ESP");
+        _generateHostnameDefault(NETWORK_PROFILE_HOSTNAME_PREFIX);
 #elif defined(ARDUINO_ARCH_ESP8266)
         uint8_t mac[MAC_LEN];
         WiFi.macAddress(mac);
         memcpy(_macDefault, mac, MAC_LEN);
         _macDefaultKnown = isValidMac(_macDefault);
-        _generateHostnameDefault("ESP");
+        _generateHostnameDefault(NETWORK_PROFILE_HOSTNAME_PREFIX);
 #else
         memset(_macDefault, 0, MAC_LEN);
         strncpy(_hostnameDefault, "UNKNOWN", MAX_HOSTNAME_SIZE);
