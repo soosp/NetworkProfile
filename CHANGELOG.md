@@ -9,6 +9,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-06
+
 ### Added
 
 - `NETWORK_PROFILE_HOSTNAME_PREFIX`: the first part of the generated default
@@ -613,7 +615,8 @@ First public release.
   concurrent reader never sees a half-updated configuration.
 - API reference (`API.md`).
 
-[Unreleased]: https://github.com/soosp/NetworkProfile/compare/0.11.3...HEAD
+[Unreleased]: https://github.com/soosp/NetworkProfile/compare/0.12.0...HEAD
+[0.12.0]: https://github.com/soosp/NetworkProfile/compare/0.11.3...0.12.0
 [0.11.3]: https://github.com/soosp/NetworkProfile/compare/0.11.2...0.11.3
 [0.11.2]: https://github.com/soosp/NetworkProfile/compare/0.11.1...0.11.2
 [0.11.1]: https://github.com/soosp/NetworkProfile/compare/0.11.0...0.11.1
