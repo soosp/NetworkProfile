@@ -9,6 +9,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-14
+
 ### Added
 
 - `WiFiProfile` band: `WiFiBand` (`AUTO`, `GHZ_2_4`, `GHZ_5`), `getBand()` /
@@ -626,7 +628,8 @@ First public release.
   concurrent reader never sees a half-updated configuration.
 - API reference (`API.md`).
 
-[Unreleased]: https://github.com/soosp/NetworkProfile/compare/0.12.0...HEAD
+[Unreleased]: https://github.com/soosp/NetworkProfile/compare/0.13.0...HEAD
+[0.13.0]: https://github.com/soosp/NetworkProfile/compare/0.12.0...0.13.0
 [0.12.0]: https://github.com/soosp/NetworkProfile/compare/0.11.3...0.12.0
 [0.11.3]: https://github.com/soosp/NetworkProfile/compare/0.11.2...0.11.3
 [0.11.2]: https://github.com/soosp/NetworkProfile/compare/0.11.1...0.11.2
