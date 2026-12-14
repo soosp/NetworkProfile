@@ -57,7 +57,7 @@ Define these **before** including any library header, or via `platformio.ini` `b
 |`NTP_PROFILE_SERVER_COUNT`|3 (ESP32), 1 elsewhere|1 – 3|NTP server slots. A count, not a switch: 0 is refused with a `#error` naming `NTP_PROFILE_ENABLED`.|
 |`NETWORK_PROFILE_DNS_SERVER_COUNT`|2 (1 on AVR)|1 – 3 on ESP32, 1 – 2 on ESP8266, 1 on AVR|DNS server slots per profile.|
 |`NETWORK_PROFILE_HOSTNAME_LEN`|63|10 – 63|Maximum hostname length. Lower bound accommodates the generated default (e.g. `ESP-02D6FC`).|
-|`NETWORK_PROFILE_JSON_LEN`|1200|—|Maximum JSON content length. The library itself needs at most 482; the rest is headroom for subclass fields added through `_doJson()`.|
+|`NETWORK_PROFILE_JSON_LEN`|1200|—|Maximum JSON content length. The library itself needs at most 491; the rest is headroom for subclass fields added through `_doJson()`.|
 |`NETWORK_PROFILE_MUTEX_TIMEOUT`|1000|—|Mutex acquisition timeout in milliseconds. Used on ESP32 only; ESP8266 (cooperative scheduling) and AVR (single-threaded) have no lock and ignore it.|
 |`NETWORK_PROFILE_DEFAULT_ETH_MAC`|—|—|Required on AVR platforms without a unique serial number. Format: `"4E:52:47:30:30:31"`.|
 |`WIFI_PROFILE_DEFAULT_WIFI_TX_POWER`|19.5 (ESP32) / 20.5 (ESP8266)|—|Default WiFi TX power in dBm.|
@@ -132,12 +132,13 @@ enum class ConfigCheck : uint8_t {
     BadSsid,        // WiFiProfile only
     BadPassword,    // WiFiProfile only
     BadTxPower,     // WiFiProfile only
+    BadBand,        // WiFiProfile only
 };
 ```
 
 The result of `checkConfig()`: `Ok`, or the first problem found. `BadIp` covers
 a host address that is unusable (`0.0.0.0/8`, loopback, multicast or reserved)
-or that is the subnet's network or broadcast address. The last three values are
+or that is the subnet's network or broadcast address. The last four values are
 produced only by `WiFiProfile::checkConfig()`.
 
 ### NetworkConfig struct
@@ -320,9 +321,10 @@ for security.
 Output fields (base class): `dhcp`, `ip`, `mask`, `gw`, `dns0`[…`dns1`],
 `host`, `prio`, `mac`[, `ntp0`…`ntp2`].
 
-`WiFiProfile` appends `ssid` and `txpwr` via `_doJson()`. `txpwr` is printed
-with two decimals, which is exact for the 0.25 dBm grid `isValidTxPower()`
-enforces (`"txpwr":19.50`).
+`WiFiProfile` appends `ssid`, `txpwr` and `band` via `_doJson()`. `txpwr` is
+printed with two decimals, which is exact for the 0.25 dBm grid
+`isValidTxPower()` enforces (`"txpwr":19.50`). `band` is the `WiFiBand` value
+as a number: 0 auto, 1 2.4 GHz, 2 5 GHz.
 
 Use `NetworkProfile::JSON_SIZE` as the buffer size:
 
@@ -371,7 +373,9 @@ restored as-is. Two cases reach it: a namespace written before `txpwr` existed,
 and a namespace carried between platforms, since the accepted range differs
 (ESP32 takes discrete levels up to 19.5 dBm, ESP8266 a continuous range up to
 20.5). The rest of the profile still loads and `loadCfg()` still returns `true`
-— only the TX power is replaced.
+— only the TX power is replaced. The band falls back to `WiFiBand::AUTO` the
+same way: absent in a namespace written before `band` existed, and refused when
+a namespace from a dual-band chip asks for 5 GHz on a radio without it.
 
 **`clearCfg()`** — erases the entire Preferences namespace. After calling this,
 `loadCfg()` returns `false` and a reboot will load default values.
@@ -477,10 +481,11 @@ struct WiFiConfig : public NetworkConfig {
     char  ssid    [MAX_SSID_SIZE]     = {};
     char  password[MAX_PASSWORD_SIZE] = {};
     float txPower                     = DEFAULT_WIFI_TX_POWER_dBm;
+    WiFiBand band                     = WiFiBand::AUTO;
 };
 ```
 
-Extends `NetworkConfig` with WiFi credentials and TX power. Used with
+Extends `NetworkConfig` with WiFi credentials, TX power and band. Used with
 `setConfig(WiFiConfig)` / `getConfig(WiFiConfig)` /
 `isValidConfig(WiFiConfig&)`.
 
@@ -492,9 +497,10 @@ explicit WiFiProfile(const NetworkConfig& cfg);
 explicit WiFiProfile(const WiFiConfig& cfg);
 ```
 
-When constructing from `WiFiConfig`, an invalid SSID, password or TX power is
-silently ignored: the SSID stays empty, the password stays empty (= open
-network) and the TX power stays at `DEFAULT_WIFI_TX_POWER_dBm`. Base IP
+When constructing from `WiFiConfig`, an invalid SSID, password, TX power or
+band is silently ignored: the SSID stays empty, the password stays empty (=
+open network), the TX power stays at `DEFAULT_WIFI_TX_POWER_dBm` and the band
+at `WiFiBand::AUTO`. Base IP
 configuration is always applied.
 
 This is deliberately more forgiving than `setConfig(WiFiConfig)`, which rejects
@@ -578,6 +584,32 @@ Usage example:
 cfg.txPower = WIFI_POWER_13dBm * WiFiProfile::WIFI_TX_POWER_STEP_dBm;
 ```
 
+### Band
+
+```cpp
+enum class WiFiBand : uint8_t { AUTO = 0, GHZ_2_4 = 1, GHZ_5 = 2 };
+static constexpr bool HAS_5GHZ;   // = WIFI_PROFILE_HAS_5GHZ
+
+WiFiBand getBand() const;
+bool     setBand(WiFiBand band);
+```
+
+Which band the connection may use. `AUTO`, the default, leaves the choice to
+the radio, which on a dual-band chip scans both bands — and 5 GHz is the slow
+half of that scan, passive on the DFS channels. Pinning it is for a network
+that offers the same SSID on both bands and a device that does better on one,
+or that should not spend seconds scanning a band it will not use.
+
+`HAS_5GHZ` (and the macro `WIFI_PROFILE_HAS_5GHZ`, for `#if`) comes from the
+chip's SoC capabilities — true on an ESP32-C5, false on every other ESP32 so far
+and on ESP8266. A UI should offer the choice only where it is true.
+
+`setBand()` accepts `AUTO` and `GHZ_2_4` everywhere and `GHZ_5` only where the
+radio has the band. `getBand()` answers `AUTO` on mutex failure, the one value
+that constrains nothing. The profile only holds the setting; applying it to the
+radio is the network layer's job
+([NetworkManager](https://github.com/soosp/NetworkManager)).
+
 ### WiFiProfile bulk configuration
 
 ```cpp
@@ -585,8 +617,8 @@ bool setConfig(const WiFiConfig& cfg);
 bool getConfig(WiFiConfig& cfg) const;
 ```
 
-Extends the base `setConfig()` / `getConfig()` with SSID, password, and
-TX power. All WiFi-specific fields are validated before the mutex is acquired.
+Extends the base `setConfig()` / `getConfig()` with SSID, password, TX power
+and band. All WiFi-specific fields are validated before the mutex is acquired.
 
 ### Static validators
 
@@ -594,6 +626,7 @@ TX power. All WiFi-specific fields are validated before the mutex is acquired.
 static bool        isValidSsid(const char* ssid);
 static bool        isValidPassword(const char* password);
 static bool        isValidTxPower(float dbm);
+static bool        isValidBand(WiFiBand band);
 static ConfigCheck checkConfig(const WiFiConfig& cfg);
 static bool        isValidConfig(const WiFiConfig& cfg);
 ```
@@ -608,8 +641,12 @@ passwords must be 8–63 printable ASCII characters (0x20–0x7E) per WPA2-PSK.
 (`WIFI_TX_POWER_LEVELS_Q`); on ESP8266, tests the range and the 0.25 dBm grid.
 See [TX power](#tx-power) for why these are different questions.
 
-**`checkConfig()`** — extends the base `checkConfig()` with the SSID, password
-and TX-power checks (`BadSsid` / `BadPassword` / `BadTxPower`), then defers to it
+**`isValidBand()`** — `AUTO` and `GHZ_2_4` always; `GHZ_5` only where
+`HAS_5GHZ`. Any other byte, as can arrive from storage or a UI, is refused.
+
+**`checkConfig()`** — extends the base `checkConfig()` with the SSID, password,
+TX-power and band checks (`BadSsid` / `BadPassword` / `BadTxPower` /
+`BadBand`), then defers to it
 for the rest. Returns `ConfigCheck`.
 
 **`isValidConfig()`** — whole WiFi-config validity as a `bool`; wraps

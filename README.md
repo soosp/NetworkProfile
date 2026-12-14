@@ -260,6 +260,11 @@ most effective knob here: it is multiplied by every profile and every NTP slot.
   levels the radio supports — the IDF would take anything and quietly step
   down, which leaves a device transmitting at a power nobody chose and nothing
   to show for it. On ESP8266 the whole 0.25 dBm grid within range is available.
+- **Band, where there is a choice**: a `WiFiProfile` can hold the connection
+  to 2.4 or 5 GHz, or leave it to the radio (the default). 5 GHz is accepted
+  only on a chip that has it (the ESP32-C5 so far), and a profile carried to one
+  without it loads as automatic rather than as a setting that would never
+  connect.
 - **DHCP-provided NTP servers**: if no `NtpProfile` holds a server,
   [NetworkManager](https://github.com/soosp/NetworkManager) requests the NTP
   server address via DHCP option 42 instead of falling back to a hardcoded

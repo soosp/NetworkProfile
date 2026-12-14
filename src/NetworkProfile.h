@@ -159,13 +159,13 @@ public:
 #ifndef NETWORK_PROFILE_JSON_LEN
     /** @brief Maximum JSON content length in bytes, excluding null terminator.
      *
-     * Everything this library itself can emit fits in 482 bytes, the worst case
+     * Everything this library itself can emit fits in 491 bytes, the worst case
      * being a WiFiProfile on ESP32 with three DNS servers:
      * - dhcp, priority and all IP fields in dotted-decimal form
      * - a 63-character hostname
      * - a MAC address ("AA:BB:CC:DD:EE:FF")
      * - an SSID whose 32 bytes are all escaped as \uXXXX → 192 chars
-     * - txpwr, printed with two decimals
+     * - txpwr, printed with two decimals, and band
      * An EthProfile needs 266. The figure was ~1150 while every profile also
      * carried up to three NTP servers of its own; those moved to NtpProfile,
      * which sizes its own document.
@@ -737,6 +737,7 @@ public:
         BadSsid,            ///< (WiFiProfile) ssid is empty or too long
         BadPassword,        ///< (WiFiProfile) password fails the WPA length rules
         BadTxPower,         ///< (WiFiProfile) txPower is not an allowed level
+        BadBand,            ///< (WiFiProfile) band is not one this radio has
     };
 
     /**
@@ -767,6 +768,7 @@ public:
             case ConfigCheck::BadSsid:          return F("invalid SSID");
             case ConfigCheck::BadPassword:      return F("invalid password");
             case ConfigCheck::BadTxPower:       return F("unsupported TX power");
+            case ConfigCheck::BadBand:          return F("unsupported band");
         }
         return F("unknown");
     }

@@ -9,6 +9,17 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `WiFiProfile` band: `WiFiBand` (`AUTO`, `GHZ_2_4`, `GHZ_5`), `getBand()` /
+  `setBand()`, a `band` field in `WiFiConfig`, `isValidBand()` and
+  `ConfigCheck::BadBand`. Stored under `band`, serialised as `"band":<n>`.
+  `AUTO` is the default and what a record without the key loads as; `GHZ_5` is
+  accepted only where the radio has the band (`HAS_5GHZ`,
+  `WIFI_PROFILE_HAS_5GHZ`, from the SoC capabilities — the ESP32-C5 so far), and
+  a stored 5 GHz on a radio without it loads as `AUTO`. The profile holds the
+  setting; the network layer applies it
+
 ## [0.12.0] - 2026-12-06
 
 ### Added

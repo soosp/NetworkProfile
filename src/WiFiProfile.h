@@ -43,6 +43,15 @@
 #  define MAX_SSID_LEN 32
 #endif
 
+// Whether this chip's radio has a 5 GHz band. From the SoC capabilities, not
+// from the board, so it holds for every module built on the chip (ESP32-C5 at
+// the time of writing). Always 0 on ESP8266.
+#if defined(ARDUINO_ARCH_ESP32) && defined(SOC_WIFI_SUPPORT_5G) && SOC_WIFI_SUPPORT_5G
+#  define WIFI_PROFILE_HAS_5GHZ 1
+#else
+#  define WIFI_PROFILE_HAS_5GHZ 0
+#endif
+
 /**
  * @brief Network profile for WiFi interfaces.
  *
@@ -71,6 +80,26 @@ public:
         OPEN     = 1,
         PASSWORD = 2,
     };
+
+    /**
+     * @brief Which radio band a connection may use.
+     *
+     * AUTO leaves the choice to the radio, which on a dual-band chip means
+     * scanning both bands; 5 GHz is the slow half of that scan, being passive
+     * on the DFS channels. Pinning the band is for a network that offers the
+     * same SSID on both and a device that does better on one — or one that
+     * should not spend seconds scanning a band it will not use.
+     *
+     * The numeric values are stored and serialised, so they do not change.
+     */
+    enum class WiFiBand : uint8_t {
+        AUTO    = 0,
+        GHZ_2_4 = 1,
+        GHZ_5   = 2,
+    };
+
+    /** @brief True where the radio has a 5 GHz band (WIFI_PROFILE_HAS_5GHZ). */
+    static constexpr bool HAS_5GHZ = WIFI_PROFILE_HAS_5GHZ;
 
 
     /** 
@@ -168,6 +197,7 @@ public:
         char  ssid    [MAX_SSID_SIZE]     = {};
         char  password[MAX_PASSWORD_SIZE] = {};
         float txPower                     = DEFAULT_WIFI_TX_POWER_dBm;
+        WiFiBand band                     = WiFiBand::AUTO;
     };
 
     // ------------------------------------------------------------------------
@@ -184,6 +214,7 @@ public:
         , _ssid{}
         , _password{}
         , _txPower(DEFAULT_WIFI_TX_POWER_dBm)
+        , _band(WiFiBand::AUTO)
     {
         _initMacDefault();
     }
@@ -201,6 +232,7 @@ public:
         , _ssid{}
         , _password{}
         , _txPower(DEFAULT_WIFI_TX_POWER_dBm)
+        , _band(WiFiBand::AUTO)
     {
         _initMacDefault();
     }
@@ -218,6 +250,8 @@ public:
      *   remains empty (equivalent to an open network).
      * - If the transmit power is invalid, it is silently ignored and _txPower
      *   remains DEFAULT_WIFI_TX_POWER_dBm.
+     * - If the band is not one this radio has, it is silently ignored and
+     *   _band remains WiFiBand::AUTO.
      *
      * This is deliberately more forgiving than setConfig(), which rejects the
      * whole struct and returns false if any field fails. Where knowing about a
@@ -234,6 +268,7 @@ public:
         , _ssid{}
         , _password{}
         , _txPower(DEFAULT_WIFI_TX_POWER_dBm)
+        , _band(WiFiBand::AUTO)
     {
         _initMacDefault();
         // Validate and store SSID — if invalid, _ssid remains empty
@@ -253,6 +288,9 @@ public:
         // struct produced two different profiles depending on how it arrived.
         if (isValidTxPower(cfg.txPower)) {
             _txPower = cfg.txPower;
+        }
+        if (isValidBand(cfg.band)) {
+            _band = cfg.band;
         }
     }
 
@@ -391,6 +429,33 @@ public:
     }
 
     /**
+     * @brief Gets the band the connection may use.
+     * @return The band, or WiFiBand::AUTO on mutex failure — the one value
+     *         that constrains nothing.
+     */
+    WiFiBand getBand() const {
+        if (!_lock()) return WiFiBand::AUTO;
+        WiFiBand b = _band;
+        _unlock();
+        return b;
+    }
+
+    /**
+     * @brief Sets the band the connection may use.
+     *
+     * @param band AUTO, GHZ_2_4, or GHZ_5 where the radio has it.
+     * @return true on success, false on a band this radio does not have or on
+     *         mutex failure.
+     */
+    bool setBand(const WiFiBand band) {
+        if (!isValidBand(band)) return false;
+        if (!_lock()) return false;
+        _band = band;
+        _unlock();
+        return true;
+    }
+
+    /**
      * @brief Validates an SSID string against IEEE 802.11 rules.
      *
      * Per IEEE 802.11, an SSID is a binary field and may contain any byte
@@ -477,6 +542,28 @@ public:
 #endif
     }
 
+    /**
+     * @brief Validates a band against this radio.
+     *
+     * AUTO and GHZ_2_4 are accepted everywhere — on a 2.4 GHz-only radio the
+     * latter is what it does anyway, and refusing it would make a profile
+     * written for a dual-band chip fail on a single-band one for no gain.
+     * GHZ_5 is accepted only where the radio has the band (HAS_5GHZ): a
+     * profile that asked for it elsewhere would never connect.
+     *
+     * @param band The band to check, as stored (any byte value may arrive
+     *             from storage or a UI).
+     * @return true if this radio can use it.
+     */
+    static bool isValidBand(const WiFiBand band) {
+        switch (band) {
+            case WiFiBand::AUTO:
+            case WiFiBand::GHZ_2_4: return true;
+            case WiFiBand::GHZ_5:   return HAS_5GHZ;
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------------------
     // Atomic bulk configuration
     // ------------------------------------------------------------------------
@@ -529,6 +616,7 @@ public:
         _ssid[MAX_SSID_LEN]         = '\0';
         _password[MAX_PASSWORD_LEN] = '\0';
         _txPower = cfg.txPower;
+        _band    = cfg.band;
         _unlock();
         return true;
     }
@@ -549,6 +637,7 @@ public:
         strncpy(cfg.ssid,     _ssid,     MAX_SSID_SIZE);
         strncpy(cfg.password, _password, MAX_PASSWORD_SIZE);
         cfg.txPower = _txPower;
+        cfg.band    = _band;
         _unlock();
         return true;
     }
@@ -574,7 +663,7 @@ public:
     /**
      * @brief Validates a whole WiFi config and names the first problem, or Ok.
      *
-     * Adds the WiFi-specific checks (ssid, password, txPower) to the base
+     * Adds the WiFi-specific checks (ssid, password, txPower, band) to the base
      * NetworkProfile::checkConfig(). The detailed counterpart of the bool
      * isValidConfig(WiFiConfig) wrapper below.
      *
@@ -585,6 +674,7 @@ public:
         if (!isValidSsid(cfg.ssid))         return ConfigCheck::BadSsid;
         if (!isValidPassword(cfg.password)) return ConfigCheck::BadPassword;
         if (!isValidTxPower(cfg.txPower))   return ConfigCheck::BadTxPower;
+        if (!isValidBand(cfg.band))         return ConfigCheck::BadBand;
         // Explicit: only the addressing part is left to check, and the deleted
         // derived-type overload would otherwise (rightly) reject this call.
         return NetworkProfile::checkConfig(static_cast<const NetworkConfig&>(cfg));
@@ -657,8 +747,8 @@ protected:
      * @brief Saves WiFi credentials to an already-open Preferences object.
      *
      * Calls NetworkProfile::_doSave(p) first to persist base fields, then
-     * writes SSID, password and transmit power under keys "ssid", "pass"
-     * and "txpwr".
+     * writes SSID, password, transmit power and band under keys "ssid",
+     * "pass", "txpwr" and "band".
      *
      * @param p Open, writable Preferences object.
      * @return true if all fields were written successfully,
@@ -669,6 +759,7 @@ protected:
         ok = (_putStr(p, "ssid", _ssid)     > 0) && ok;
         ok = (_putStr(p, "pass", _password) > 0) && ok;
         ok = (p.putFloat("txpwr", _txPower) > 0) && ok;
+        ok = (p.putUChar("band", (uint8_t)_band) > 0) && ok;
         return ok;
     }
 
@@ -691,6 +782,10 @@ protected:
      * that is out of range here. Falling back beats storing something the radio
      * will refuse.
      *
+     * The band falls back to WiFiBand::AUTO the same way: a record written
+     * before "band" existed has no key, and one carried from a dual-band chip
+     * to a single-band one can ask for 5 GHz, which would never connect here.
+     *
      * SSID and password are emptied before they are read, for the reason given
      * in NetworkProfile::_doLoad(): an absent key leaves the destination
      * untouched, and _putStr() removes the key of an empty value — so clearing
@@ -709,6 +804,8 @@ protected:
         prefs_getStr(p, "pass", _password, MAX_PASSWORD_SIZE);
         const float pwr = p.getFloat("txpwr", DEFAULT_WIFI_TX_POWER_dBm);
         _txPower = isValidTxPower(pwr) ? pwr : DEFAULT_WIFI_TX_POWER_dBm;
+        const WiFiBand band = (WiFiBand)p.getUChar("band", (uint8_t)WiFiBand::AUTO);
+        _band = isValidBand(band) ? band : WiFiBand::AUTO;
         return true;
     }
 
@@ -748,6 +845,10 @@ protected:
         ok = ok && _fitted(snprintf_P(buf, sizeof(buf), PSTR(",\"txpwr\":%.2f"),
                                       _txPower), sizeof(buf));
         ok = ok && NetworkProfile::_strncatJson(json, buf, len);
+        // The enum's number, as stored: 0 auto, 1 2.4 GHz, 2 5 GHz.
+        ok = ok && _fitted(snprintf_P(buf, sizeof(buf), PSTR(",\"band\":%u"),
+                                      (unsigned)_band), sizeof(buf));
+        ok = ok && NetworkProfile::_strncatJson(json, buf, len);
         return ok;
     }
 
@@ -755,6 +856,7 @@ private:
     char  _ssid    [MAX_SSID_SIZE];
     char  _password[MAX_PASSWORD_SIZE];
     float _txPower;
+    WiFiBand _band;
 };
 
 #endif // !ARDUINO_ARCH_AVR
