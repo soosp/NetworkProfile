@@ -32,11 +32,32 @@
 #  define SYSLOG_PROFILE_MUTEX_TIMEOUT 1000
 #endif
 
+/**
+ * @brief The severity a profile that has never been saved starts at, as an
+ *        RFC 5424 code (0 emergency … 7 debug). 6, INFO, unless the build says
+ *        otherwise.
+ *
+ * A build made for measuring wants its debug lines on the server from the
+ * first configuration, and the default is what a configuration page offers
+ * preselected: `-DSYSLOG_PROFILE_DEFAULT_MIN_SEVERITY=7` in such a build's
+ * flags. A profile that has been saved is unaffected — it carries its own.
+ */
+#ifndef SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY
+#  define SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY 6
+#endif
+
+static_assert((SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY) >= 0 &&
+              (SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY) <= 7,
+              "SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY must be an RFC 5424 severity, 0 to 7");
+
 class SyslogProfile {
 public:
     static constexpr uint32_t MUTEX_TIMEOUT = SYSLOG_PROFILE_MUTEX_TIMEOUT;
 
     static constexpr uint16_t DEFAULT_PORT = 514;   ///< syslog over UDP
+
+    /// What `minSeverity` is until a configuration says otherwise.
+    static constexpr uint8_t DEFAULT_MIN_SEVERITY = SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY;
 
     /** @brief RFC 5424 severity codes, the values a sender uses on the wire. */
     enum Severity : uint8_t {
@@ -66,9 +87,10 @@ public:
          * Lowest severity worth sending, as an RFC 5424 code: a message whose
          * severity is numerically greater (less severe) is not sent. INFO by
          * default, which forwards errors, warnings and milestones and keeps
-         * debug output on the console where it belongs.
+         * debug output on the console where it belongs; a build can start
+         * elsewhere (SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY).
          */
-        uint8_t  minSeverity = SEV_INFO;
+        uint8_t  minSeverity = DEFAULT_MIN_SEVERITY;
 
         /// Facility for every message. LOCAL0 by default.
         uint8_t  facility = FAC_LOCAL0;

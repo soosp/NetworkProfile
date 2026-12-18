@@ -9,6 +9,18 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY`: the severity a `SyslogProfile` that
+  has never been saved starts at, an RFC 5424 code from 0 to 7, and
+  `SyslogProfile::DEFAULT_MIN_SEVERITY` to read it. It stays 6 (INFO) unless
+  the build says otherwise, so nothing changes for a project that does not set
+  it. A build made for measuring sets 7 and has its debug lines on the server
+  from the first configuration: the default is what a configuration page
+  offers preselected and what a record without the key loads as. A profile
+  that has been saved keeps the severity it was saved with. Checked at compile
+  time
+
 ## [0.13.0] - 2026-12-14
 
 ### Added

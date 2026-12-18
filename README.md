@@ -127,6 +127,7 @@ The most commonly needed macros for memory optimisation:
 |`NTP_PROFILE_SERVER_COUNT`|[See Library defaults](#library-defaults)|NTP server slots, 1 to 3. A count, not a switch — use `NTP_PROFILE_ENABLED=0` to leave NTP out.|
 |`NETWORK_PROFILE_HOSTNAME_LEN`|63|Maximum hostname length.|
 |`NETWORK_PROFILE_HOSTNAME_PREFIX`|`"ESP"` / `"AVR"`|First part of the generated default hostname, `<PREFIX>-XXYYZZ`. A product can name itself, e.g. `-DNETWORK_PROFILE_HOSTNAME_PREFIX='"GMC"'` gives `GMC-02D6FC`. Checked at compile time: letters, digits and hyphens, room left for `-XXYYZZ`.|
+|`SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY`|6 (INFO)|Severity a `SyslogProfile` never saved starts at, an RFC 5424 code 0–7. A debug build sets 7 to forward its debug lines from the first configuration. A saved profile is unaffected.|
 |`HOST_FQDN_LEN`|253|Maximum host string (IP/FQDN) length — NTP servers, MQTT broker.|
 |`NETWORK_PROFILE_DEFAULT_ETH_MAC`|—|Required on AVR without unique serial number.|
 

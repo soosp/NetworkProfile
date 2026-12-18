@@ -1081,8 +1081,13 @@ SyslogProfile syslogProfile;
 |`SEV_EMERGENCY` … `SEV_DEBUG`|0 … 7|RFC 5424 severity codes|
 |`FAC_USER`, `FAC_LOCAL0`, `FAC_LOCAL7`, `FAC_MAX`|1, 16, 23, 23|RFC 5424 facility codes|
 |`MUTEX_TIMEOUT`|1000|ms a bulk operation waits for the lock (ESP32)|
+|`DEFAULT_MIN_SEVERITY`|6 (`SEV_INFO`)|what `minSeverity` is in a profile never saved|
 
-Override `SYSLOG_PROFILE_MUTEX_TIMEOUT` through build flags.
+Override `SYSLOG_PROFILE_MUTEX_TIMEOUT` and
+`SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY` through build flags. The second is an
+RFC 5424 code, 0 to 7, checked at compile time; a debug build that wants its
+debug lines forwarded from the first configuration sets
+`-DSYSLOG_PROFILE_DEFAULT_MIN_SEVERITY=7`. A saved profile is unaffected.
 
 ### SyslogConfig struct
 
@@ -1091,15 +1096,16 @@ struct SyslogConfig {
     bool     enabled     = false;
     char     host[Host::MAX_FQDN_SIZE] = {};   // server: FQDN or IP literal
     uint16_t port        = DEFAULT_PORT;
-    uint8_t  minSeverity = SEV_INFO;           // send this and more severe
+    uint8_t  minSeverity = DEFAULT_MIN_SEVERITY;   // send this and more severe
     uint8_t  facility    = FAC_LOCAL0;
 };
 ```
 
 `enabled` is separate from an empty host on purpose: "switched off" and "not
 configured yet" are two different facts. `minSeverity` is an RFC 5424 code, so
-a *smaller* number means *more* severe; the default forwards errors, warnings
-and milestones and keeps debug output on the console.
+a *smaller* number means *more* severe; the default, INFO unless the build
+sets `SYSLOG_PROFILE_DEFAULT_MIN_SEVERITY`, forwards errors, warnings and
+milestones and keeps debug output on the console.
 
 ### SyslogProfile ConfigCheck enum
 
