@@ -9,6 +9,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-28
+
 ### Fixed
 
 - A profile that has never been saved loads quietly on ESP32. `loadCfg()` of
@@ -657,7 +659,8 @@ First public release.
   concurrent reader never sees a half-updated configuration.
 - API reference (`API.md`).
 
-[Unreleased]: https://github.com/soosp/NetworkProfile/compare/0.14.0...HEAD
+[Unreleased]: https://github.com/soosp/NetworkProfile/compare/0.14.1...HEAD
+[0.14.1]: https://github.com/soosp/NetworkProfile/compare/0.14.0...0.14.1
 [0.14.0]: https://github.com/soosp/NetworkProfile/compare/0.13.0...0.14.0
 [0.13.0]: https://github.com/soosp/NetworkProfile/compare/0.12.0...0.13.0
 [0.12.0]: https://github.com/soosp/NetworkProfile/compare/0.11.3...0.12.0
