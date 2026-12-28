@@ -36,6 +36,44 @@
          "aliased to Preferences, added as a branch here."
 #endif
 
+#if defined(ARDUINO_ARCH_ESP32)
+#  include <nvs.h>   // prefs_beginRead asks NVS itself whether a namespace exists
+#endif
+
+/**
+ * @brief Opens @p ns for reading; false, quietly, when nothing was ever saved
+ *        there.
+ *
+ * A namespace that does not exist yet is a normal state, not an error: it is
+ * what every load finds on a device that has never saved that profile. The
+ * ESP32 core's Preferences::begin() logs it at error level all the same
+ * ("nvs_open failed: NOT_FOUND"), once per profile on every boot and every
+ * page that loads one — the first lines a new device's owner reads. nvs_open()
+ * gives the same answer without the line, so it is asked first.
+ *
+ * Only NOT_FOUND is answered here. Any other failure is left to begin(), which
+ * reports it: a storage that cannot be opened should be loud.
+ *
+ * On ESP8266 and AVR the call goes straight through, as before.
+ *
+ * @param p   Preferences object, not yet open.
+ * @param ns  Namespace to open read-only.
+ * @return true if @p p is open; the caller ends it.
+ */
+inline bool prefs_beginRead(Preferences& p, const char* ns) {
+#if defined(ARDUINO_ARCH_ESP32)
+    nvs_handle_t h;
+    const esp_err_t err = nvs_open(ns, NVS_READONLY, &h);
+    if (err == ESP_OK) {
+        nvs_close(h);
+    } else if (err == ESP_ERR_NVS_NOT_FOUND) {
+        log_d("%s: nothing saved yet, nothing to load", ns);
+        return false;
+    }
+#endif
+    return p.begin(ns, true);
+}
+
 /**
  * @name Quiet access to keys that may be absent
  *

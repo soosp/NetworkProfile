@@ -371,7 +371,7 @@ public:
         if (!ns) return false;
         if (!_lock()) return false;
         Preferences p;
-        if (!p.begin(ns, true)) { _unlock(); return false; }
+        if (!prefs_beginRead(p, ns)) { _unlock(); return false; }
         bool ok = p.getBool("_ok", false);       // ignore a half-written record
         if (ok) ok = _doLoad(p);
         p.end();

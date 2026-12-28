@@ -1064,7 +1064,7 @@ public:
         if (!ns) return false;
         if (!_lock()) return false;
         Preferences p;
-        bool ok = p.begin(ns, _RO_MODE);
+        bool ok = prefs_beginRead(p, ns);
         if (ok) {
             ok = p.getBool("_ok", false);
             if (ok) ok = _doLoad(p);

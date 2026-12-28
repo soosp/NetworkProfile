@@ -9,6 +9,21 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- A profile that has never been saved loads quietly on ESP32. `loadCfg()` of
+  `NetworkProfile`, `MqttProfile`, `SyslogProfile` and `NtpProfile`, and
+  `NtpProfile::importLegacy()`, open their namespace read-only, and the core's
+  `Preferences::begin()` logs a namespace that does not exist yet at error
+  level: `nvs_open failed: NOT_FOUND`, once per profile on every boot and
+  every page that loads one, on any device that has not saved that profile.
+  The loads now ask `nvs_open()` first, which gives the same answer without
+  the line (`prefs_beginRead()` in `detail/prefs_tools.h`); the absence is
+  logged at debug level instead. Only `NOT_FOUND` is answered there — any
+  other failure still goes to `begin()` and is reported. The return values
+  are unchanged, and so are ESP8266 and AVR. This completes 0.11.3's clean-up
+  of the per-key `NOT_FOUND` lines
+
 ## [0.14.0] - 2026-12-18
 
 ### Added
